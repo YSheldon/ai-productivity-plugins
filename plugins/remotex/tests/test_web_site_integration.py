@@ -105,6 +105,24 @@ def test_one_site_decision_runs_initialization_login_read_and_ordinary_write(tmp
             assert upgrade_protocol(tmp_path/'audit',check_idle=lambda:True,confirm=True)['ready']
         service=SiteService(channel,binding=binding,check=lambda:copy.deepcopy(binding),
             journal=Journal(tmp_path/'audit'),prompt=ApprovalPrompt if manual else SyntheticPrompt)
+        started = time.monotonic()
+        def mark(stage, result=None):
+            print("SITE_STAGE", round(time.monotonic()-started, 3), stage, result, flush=True)
+        def trace(obj, name):
+            original = getattr(obj, name)
+            def traced(*args, **kwargs):
+                mark(name)
+                try:
+                    result = original(*args, **kwargs)
+                except Exception as exc:
+                    mark(name, type(exc).__name__)
+                    raise
+                mark(name, result if type(result) is bool else 'returned')
+                return result
+            monkeypatch.setattr(obj, name, traced)
+        for obj, name in [(channel,'authorize'), (channel,'on_startup'), (channel,'on_close'),
+                          (channel,'request'), (service.journal,'reserve_site')]:
+            trace(obj, name)
         worker.stdin.write((json.dumps({'config':cfg,'username':'operator','password':'synthetic-site-password-only',
             'deadline':deadline,'authorization_mode':'site'})+'\n').encode());worker.stdin.flush();channel.start()
         service.begin()
@@ -123,9 +141,21 @@ def test_one_site_decision_runs_initialization_login_read_and_ordinary_write(tmp
         else:
             manifest,callbacks=prompts[0]
             callbacks['on_decision']({'nonce':manifest['nonce'],'request_digest':manifest['request_digest'],
-                'choices':[{'item_id':'site','max_uses':1,'targets':[]}],'ttl_seconds':100})
+                'choices':[{'item_id':'site','max_uses':1,'targets':[]}],'ttl_seconds':min(100,manifest['ttl_seconds'])})
         until=time.monotonic()+55
         while time.monotonic()<until and not service.status()['login']['authenticationVerified']:time.sleep(.1)
+        if not service.status()['login']['authenticationVerified']:
+            mark('supervisor', service.state)
+            mark('worker-exit', worker.poll())
+            mark('login-submitted', stats()['logins'])
+            mark('initialized', stats()['initialization'])
+            mark('remaining', int(service.deadline-time.monotonic()))
+            if (directory/'state.json').is_file():
+                state=json.loads((directory/'state.json').read_text(encoding='utf-8'))
+                code=state.get('failureCode')
+                mark('failure',code if code in ('authorization-contract-required','login-flow-failed',
+                     'tls-or-navigation-failed','origin-blocked','certificate-validity-failed',
+                     'certificate-pin-mismatch','unsupported-transport','redirect-blocked') else 'other')
         assert service.status()['login']['authenticationVerified'],service.status()
         assert len(service.manifests)==1
         def act(name,action,value=None):

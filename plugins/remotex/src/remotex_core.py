@@ -395,6 +395,8 @@ def run_process(
         "check": False,
         "env": environment,
     }
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
     if input_text is None:
         kwargs["stdin"] = subprocess.DEVNULL
     else:

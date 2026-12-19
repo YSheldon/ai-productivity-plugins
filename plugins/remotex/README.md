@@ -19,6 +19,9 @@ Named profiles for remote operations, local credential management, and evidence-
 
 ## Recent Versions
 
+Version `0.7.4` prevents Windows background helpers from opening console
+windows. Credential prompts, approval dialogs, and RDP stay visible.
+
 Version `0.7.3` limits Windows host-key discovery to `ssh-keyscan -T 60` or
 less, with the existing two-second process allowance per attempt. Compatibility
 fallback uses the same limit. The requested SSH operation timeout and strict

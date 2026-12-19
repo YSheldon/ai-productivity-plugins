@@ -68,6 +68,7 @@ def _run_windows_powershell(script: str, *arguments: str) -> str:
                 encoded_command,
             ],
             stdin=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,

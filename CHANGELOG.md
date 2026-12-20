@@ -16,6 +16,7 @@ initial changelog summarizes recent merged changes, not the complete Git history
 
 ## RemoteX 0.7.4
 
+- Fixed a Windows Edge sign-in failure observed on Node 24.24.0. The TLS transport gives post-handshake records a chance to settle within the original request deadline, rejects early application data, and keeps the final authorization check before HTTP dispatch.
 - Prevented Windows console flashes from background ACL helpers, console commands, process cleanup, and Node/npm checks. Credential prompts, approval dialogs, and RDP remain interactive.
 
 ## RemoteX 0.7.3

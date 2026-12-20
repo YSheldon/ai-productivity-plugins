@@ -129,6 +129,7 @@ def _kill_pid_tree(pid: int) -> bool:
     if os.name == "nt":
         subprocess.run(
             ["taskkill.exe", "/PID", str(pid), "/T", "/F"],
+            creationflags=subprocess.CREATE_NO_WINDOW,
             capture_output=True,
             check=False,
             timeout=15,

@@ -23,6 +23,23 @@ function verifyPeer(socket, pin) {
   }
 }
 
+// Allow post-handshake TLS records to be processed before the final async
+// authorization. Peers need not issue tickets. The request timer is already
+// running, and Node still performs its own pending-read check at handoff.
+function settleHandshake(socket) {
+  return new Promise(resolve => {
+    const timer = setTimeout(done, 25);
+    function done() {
+      clearTimeout(timer);
+      socket.off('session', done);
+      socket.off('close', done);
+      setImmediate(resolve);
+    }
+    socket.once('session', done);
+    socket.once('close', done);
+  });
+}
+
 class GuardedAgent extends https.Agent {
   constructor(url, pin, beforeSend) {
     super({keepAlive:false,maxCachedSessions:0});
@@ -39,9 +56,14 @@ class GuardedAgent extends https.Agent {
       ...(this.pin===undefined?{checkServerIdentity:(_name,cert)=>tls.checkServerIdentity(host,cert)}:{})});
     this.ownedSockets.add(socket);
     let completed = false;
+    // Keep TLS processing active during the async check, without consuming any
+    // application bytes. An HTTP peer must not speak before dispatch.
+    const rejectEarly = () => finish(new Error('tls-or-navigation-failed'));
     const finish = (error) => {
       if (completed) return;
       completed = true;
+      socket.off('readable',rejectEarly);
+      socket.off('end',rejectEarly);
       if (error) socket.destroy();
       callback(error, error ? undefined : socket);
     };
@@ -50,8 +72,14 @@ class GuardedAgent extends https.Agent {
     socket.once('secureConnect',async()=>{
       try {
         verifyPeer(socket,this.pin);
+        socket.once('readable',rejectEarly);
+        socket.once('end',rejectEarly);
+        if (this.beforeSend && socket.getProtocol() === 'TLSv1.3') {
+          await settleHandshake(socket);
+          if (completed || socket.destroyed || socket.readableEnded || socket.readableLength) return rejectEarly();
+        }
         await this.beforeSend?.();
-        if(socket.destroyed)throw new Error('tls-or-navigation-failed');
+        if(socket.destroyed || socket.readableEnded || socket.readableLength) return rejectEarly();
         finish(null);
       }
       catch(error) {finish(error);}

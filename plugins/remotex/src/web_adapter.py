@@ -87,7 +87,8 @@ def _parser_module_path() -> Path | None:
 def _node() -> str:
     node = core.find_executable("node")
     try:
-        result = subprocess.run([node,"--version"],capture_output=True,text=True,timeout=10,check=False)
+        result = subprocess.run([node,"--version"],capture_output=True,text=True,timeout=10,check=False,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
         if int(result.stdout.strip().lstrip("v").split(".")[0]) < 24:
             raise ValueError()
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -134,7 +135,8 @@ def runtime_setup(args: dict[str, Any]) -> dict[str, Any]:
         raise core.ToolError("The Node.js npm CLI installation is unavailable")
     try:
         result = subprocess.run([node,str(cli),"ci","--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org"],
-            cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=_environment(),timeout=180,check=False)
+            cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=_environment(),timeout=180,check=False,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
     except (OSError, subprocess.SubprocessError) as exc:
         raise core.ToolError("Unable to install the pinned web runtime") from exc
     if result.returncode != 0 or not _module_path() or not _parser_module_path():

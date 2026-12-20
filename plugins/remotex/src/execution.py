@@ -293,6 +293,7 @@ def terminate_tree(process: subprocess.Popen, job: _WindowsJob | None = None) ->
         try:
             subprocess.run(
                 ["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+                creationflags=subprocess.CREATE_NO_WINDOW,
                 capture_output=True,
                 check=False,
                 timeout=15,
@@ -356,7 +357,7 @@ def run_process(
         "close_fds": True,
     }
     if os.name == "nt":
-        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     else:
         kwargs["start_new_session"] = True
         limiter = _posix_limiter(memory_limit_mb, cpu_time_seconds)

@@ -14,6 +14,11 @@ initial changelog summarizes recent merged changes, not the complete Git history
 - Added a manifest-derived plugin catalog, installation/upgrade guide, and synthetic RemoteX visuals.
 - Added documentation consistency checks without changing plugin runtime behavior.
 
+## RemoteX 0.7.4
+
+- Fixed a Windows Edge sign-in failure observed on Node 24.24.0. The TLS transport gives post-handshake records a chance to settle within the original request deadline, rejects early application data, and keeps the final authorization check before HTTP dispatch.
+- Prevented Windows console flashes from background ACL helpers, console commands, process cleanup, and Node/npm checks. Credential prompts, approval dialogs, and RDP remain interactive.
+
 ## RemoteX 0.7.3
 
 - Fixed Windows OpenSSH compatibility when long SSH operation timeouts are passed to host-key discovery. Each scan attempt, including compatibility fallback, uses at most 60 seconds for `ssh-keyscan -T` and a 62-second process timeout.

@@ -123,7 +123,7 @@ def test_one_site_decision_runs_initialization_login_read_and_ordinary_write(tmp
         else:
             manifest,callbacks=prompts[0]
             callbacks['on_decision']({'nonce':manifest['nonce'],'request_digest':manifest['request_digest'],
-                'choices':[{'item_id':'site','max_uses':1,'targets':[]}],'ttl_seconds':100})
+                'choices':[{'item_id':'site','max_uses':1,'targets':[]}],'ttl_seconds':min(100,manifest['ttl_seconds'])})
         until=time.monotonic()+55
         while time.monotonic()<until and not service.status()['login']['authenticationVerified']:time.sleep(.1)
         assert service.status()['login']['authenticationVerified'],service.status()

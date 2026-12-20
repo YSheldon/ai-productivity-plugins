@@ -44,7 +44,7 @@ async function fixture(t, handler, handshakeGate, {san=false}={}) {
   server.on('secureConnection',s=>s.on('data',chunk=>evidence.applicationBytes+=chunk.length));
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   t.after(async()=>{for(const s of sockets)s.destroy();await new Promise(resolve=>server.close(resolve));});
-  return {origin:`https://127.0.0.1:${server.address().port}`,fingerprint,evidence,sockets,certPath};
+  return {origin:`https://127.0.0.1:${server.address().port}`,fingerprint,evidence,sockets,certPath,server};
 }
 
 function routeFor(url, body='synthetic-secret-canary') {
@@ -66,6 +66,31 @@ async function v3Intent(origin,body='{"mode":"public"}'){
   request.postDataBuffer=()=>{throw new Error('The transport must not reread the browser');};
   return {intent,reads:()=>reads};
 }
+
+test('pending dispatch rejects unsolicited application bytes before sending HTTP',async t=>{
+  const f=await fixture(t);
+  const peer=once(f.server,'secureConnection');
+  const request=routeFor(f.origin+'/login').route.request();
+  let sentEarly=false;
+  let release;
+  const decision=new Promise(resolve=>{release=resolve;});
+  const response=transport.pinnedResponse(request,f.origin,f.fingerprint,undefined,{
+    beforeSend:async()=>{
+      const [socket]=await peer;
+      socket.write('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n');
+      sentEarly=true;
+      await decision;
+    },
+  });
+  try {
+    const outcome=await Promise.race([
+      response.then(()=>'accepted',()=>'rejected'),sleep(1000).then(()=>'pending'),
+    ]);
+    assert.equal(outcome,'rejected');
+    assert.equal(sentEarly,true);
+  } finally { release(); }
+  assert.equal(f.evidence.applicationBytes,0);
+});
 
 test('v3 transport sends the committed owned bytes without rebuilding from Request',async t=>{
   assert.equal(typeof transport.initializationIntentResponse,'function');
